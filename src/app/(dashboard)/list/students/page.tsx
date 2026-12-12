@@ -1,39 +1,28 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import FormModal from "@/components/FormModal";
-import type { StudentFormValues } from "@/components/forms/StudentForm";
+import type { StudentFormValues } from "@/modules/students/schemas";
+import type { Student } from "@/modules/students/types";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
-import Pagination from "@/components/Pagination";
-import { currentUser, studentsData } from "@/lib/data";
-import type { Sex } from "@/lib/schemas/personalDetails";
+import Pagination, { usePagination } from "@/components/Pagination";
+import { currentUser } from "@/lib/data";
+import { apiRequest } from "@/lib/client/apiRequest";
 
-const StudentForm = dynamic(() => import("@/components/forms/StudentForm"), {
-  loading: () => (
-    <p role="status" className="p-4 text-sm text-slate-500">
-      Loading student form...
-    </p>
-  ),
-});
-
-type Student = {
-  id: number;
-  studentId: string;
-  username?: string;
-  name: string;
-  sex?: Sex;
-  dateOfBirth?: string;
-  photo?: string;
-  email: string;
-  grade: string;
-  className: string;
-  phone: string;
-  address: string;
-};
+const StudentForm = dynamic(
+  () => import("@/modules/students/components/StudentForm"),
+  {
+    loading: () => (
+      <p role="status" className="p-4 text-sm text-slate-500">
+        Loading student form...
+      </p>
+    ),
+  },
+);
 
 type StudentModalState =
   | { kind: "form"; mode: "create" }
@@ -52,14 +41,33 @@ const columns = [
 ];
 
 const StudentListPage = () => {
-  const [students, setStudents] = useState<Student[]>(() => [...studentsData]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
+  const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
   const [modal, setModal] = useState<StudentModalState>(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [addNotice, setAddNotice] = useState("");
-  const pageSize = 5;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      apiRequest<Student[]>("/api/students", { signal: controller.signal }),
+      apiRequest<{ id: string; name: string }[]>("/api/teachers", { signal: controller.signal }),
+    ]).then(([students, teachers]) => {
+      setStudents(students);
+      setTeachers(teachers);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Unable to load students.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
 
   const closeModal = () => {
     setModal(null);
@@ -68,12 +76,14 @@ const StudentListPage = () => {
 
   const openAddModal = () => {
     setAddNotice("");
+    setError("");
     setIsFormDirty(false);
     setModal({ kind: "form", mode: "create" });
   };
 
   const openEditModal = (student: Student) => {
     setAddNotice("");
+    setError("");
     setIsFormDirty(false);
     setModal({ kind: "form", mode: "edit", student });
   };
@@ -102,90 +112,49 @@ const StudentListPage = () => {
       );
   }, [students, search, sortAscending]);
 
-  const handleAddStudent = (values: StudentFormValues) => {
-    const newStudent: Student = {
-      id: students.reduce(
-        (largestId, student) => Math.max(largestId, student.id),
-        0,
-      ) + 1,
-      studentId: values.studentId,
-      username: values.username,
-      name: values.name,
-      sex: values.sex || undefined,
-      dateOfBirth: values.dateOfBirth || undefined,
-      photo: values.photo || undefined,
-      email: values.email,
-      grade: values.grade,
-      className: values.className,
-      phone: values.phone,
-      address: values.address,
-    };
-    const updatedStudents = [...students, newStudent];
-    const sortedStudents = [...updatedStudents].sort((a, b) =>
-      sortAscending
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name),
-    );
-    const newStudentIndex = sortedStudents.findIndex(
-      (student) => student.id === newStudent.id,
-    );
-
-    setStudents(updatedStudents);
-    setSearch("");
-    setCurrentPage(Math.floor(newStudentIndex / pageSize) + 1);
-    setAddNotice(
-      `${newStudent.name} was added for this session. Login credentials are not saved because authentication is not connected.`,
-    );
-    closeModal();
+  const saveStudent = async (values: StudentFormValues, student?: Student) => {
+    try {
+      setError("");
+      const saved = await apiRequest<Student>(
+        student ? `/api/students/${student.id}` : "/api/students",
+        {
+          method: student ? "PUT" : "POST",
+          body: JSON.stringify({
+            ...values,
+            classCapacity: values.classCapacity ? Number(values.classCapacity) : undefined,
+          }),
+        },
+      );
+      const updated = student
+        ? students.map((item) => item.id === student.id ? saved : item)
+        : [...students, saved];
+      const sorted = [...updated].sort((a, b) =>
+        sortAscending ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
+      );
+      setStudents(updated);
+      setSearch("");
+      setCurrentPage(Math.floor(sorted.findIndex((item) => item.id === saved.id) / pageSize) + 1);
+      setAddNotice(`${saved.name} was ${student ? "updated" : "added"}.`);
+      closeModal();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to save student.");
+    }
   };
 
-  const handleUpdateStudent = (
-    student: Student,
-    values: StudentFormValues,
-  ) => {
-    const updatedStudent: Student = {
-      ...student,
-      studentId: values.studentId,
-      name: values.name,
-      sex: values.sex || undefined,
-      dateOfBirth: values.dateOfBirth || undefined,
-      photo: values.photo || undefined,
-      email: values.email,
-      grade: values.grade,
-      className: values.className,
-      phone: values.phone,
-      address: values.address,
-    };
-    const updatedStudents = students.map((item) =>
-      item.id === student.id ? updatedStudent : item,
-    );
-    const sortedStudents = [...updatedStudents].sort((a, b) =>
-      sortAscending
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name),
-    );
-    const updatedStudentIndex = sortedStudents.findIndex(
-      (item) => item.id === updatedStudent.id,
-    );
-
-    setStudents(updatedStudents);
-    setSearch("");
-    setCurrentPage(Math.floor(updatedStudentIndex / pageSize) + 1);
-    setAddNotice(`${updatedStudent.name} was updated for this session.`);
-    closeModal();
-  };
-
-  const handleDeleteStudent = (student: Student) => {
-    const updatedStudents = students.filter((item) => item.id !== student.id);
-    const lastPage = Math.max(
-      1,
-      Math.ceil((filteredStudents.length - 1) / pageSize),
-    );
-
-    setStudents(updatedStudents);
-    setCurrentPage((page) => Math.min(page, lastPage));
-    setAddNotice(`${student.name} was deleted for this session.`);
-    closeModal();
+  const handleDeleteStudent = async (student: Student) => {
+    setDeleting(true);
+    setError("");
+    try {
+      await apiRequest<void>(`/api/students/${student.id}`, { method: "DELETE" });
+      setStudents((items) => items.filter((item) => item.id !== student.id));
+      setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredStudents.length - 1) / pageSize))));
+      setAddNotice(`${student.name} was deleted.`);
+      closeModal();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to delete student.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const currentPageStudents = filteredStudents.slice(
@@ -317,6 +286,8 @@ const StudentListPage = () => {
           {addNotice}
         </p>
       )}
+      {loading && <p role="status">Loading students...</p>}
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
       <div className="overflow-x-auto">
         <div className="min-w-[950px]">
@@ -331,6 +302,7 @@ const StudentListPage = () => {
         currentPage={currentPage}
         totalItems={filteredStudents.length}
         pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         onPageChange={setCurrentPage}
       />
       {modal?.kind === "form" && (
@@ -339,22 +311,25 @@ const StudentListPage = () => {
           onClose={closeModal}
           isDirty={isFormDirty}
         >
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {modal.mode === "edit" ? (
             <StudentForm
               key={`edit-${modal.student.id}`}
               mode="edit"
               defaultValues={modal.student}
+              teachers={teachers}
               onDirtyChange={setIsFormDirty}
               onSubmit={(values) =>
-                handleUpdateStudent(modal.student, values)
+                saveStudent(values, modal.student)
               }
             />
           ) : (
             <StudentForm
               key="create-student"
               mode="create"
+              teachers={teachers}
               onDirtyChange={setIsFormDirty}
-              onSubmit={handleAddStudent}
+              onSubmit={(values) => saveStudent(values)}
             />
           )}
         </FormModal>
@@ -362,10 +337,11 @@ const StudentListPage = () => {
       {modal?.kind === "delete" && (
         <FormModal
           title="Delete student?"
-          description={`This will remove ${modal.student.name} from this session.`}
+          description={`This will delete ${modal.student.name} from the database.`}
           role="alertdialog"
           onClose={closeModal}
         >
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-3">
             <button
               type="button"
@@ -377,6 +353,7 @@ const StudentListPage = () => {
             <button
               type="button"
               onClick={() => handleDeleteStudent(modal.student)}
+              disabled={deleting}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
             >
               Delete student

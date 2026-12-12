@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
-import Pagination from "@/components/Pagination";
+import Pagination, { usePagination } from "@/components/Pagination";
 import { currentUser, examsData } from "@/lib/data";
 
 type Exam = {
@@ -30,8 +30,7 @@ const columns = [
 const ExamListPage = () => {
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 5;
+  const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
 
   const filteredExams = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -167,6 +166,7 @@ const ExamListPage = () => {
         currentPage={currentPage}
         totalItems={filteredExams.length}
         pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         onPageChange={setCurrentPage}
       />
     </div>

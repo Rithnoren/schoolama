@@ -112,7 +112,7 @@ export default function ProfileImageField({
         />
       </div>
       <span id={`${fieldId}-help`} className="text-xs font-normal text-slate-500">
-        Choose an image up to 2 MB. It is kept for this session only.
+        Choose an image up to 2 MB.
       </span>
       {isReading && (
         <span role="status" className="text-xs font-normal text-slate-500">

@@ -1,16 +1,10 @@
 import Link from "next/link";
-import moment from "moment";
 import { notFound } from "next/navigation";
-import Announcement from "@/components/Announcement";
 import BigCalendar from "@/components/BigCalendar";
 import Performance from "@/components/Performance";
-import {
-  calendarEvents,
-  lessonsData,
-  resultsData,
-  studentsData,
-  type CalendarEvent,
-} from "@/lib/data";
+import type { CalendarEvent } from "@/lib/data";
+import { getStudent } from "@/lib/server/profiles";
+import { z } from "zod";
 
 type SingleStudentPageProps = {
   params: Promise<{ id: string }>;
@@ -44,43 +38,18 @@ const shortcuts = [
   },
 ];
 
-const parseLessonDateTime = (date: string, time: string) => {
-  const parsed = moment(`${date} ${time}`, "MMM D, YYYY HH:mm", true);
-  if (!parsed.isValid()) {
-    throw new Error(`Invalid lesson schedule date/time: ${date} ${time}`);
-  }
-  return parsed.toDate();
-};
-
 export default async function SingleStudentPage({
   params,
 }: SingleStudentPageProps) {
   const { id } = await params;
-  const student = studentsData.find((item) => item.id === Number(id));
+  if (!z.uuid().safeParse(id).success) notFound();
+  const student = await getStudent(id);
 
   if (!student) {
     notFound();
   }
 
-  const studentResult = resultsData.find(
-    (result) => result.studentId === student.studentId,
-  );
-  const studentEvents: CalendarEvent[] = lessonsData
-    .filter((lesson) => lesson.className === student.className)
-    .map((lesson) => {
-      const [startTime, endTime] = lesson.time.split(" - ");
-      const matchingEvent = calendarEvents.find(
-        (event) => event.title === lesson.subject,
-      );
-
-      return {
-        title: lesson.subject,
-        start: parseLessonDateTime(lesson.date, startTime),
-        end: parseLessonDateTime(lesson.date, endTime),
-        color: matchingEvent?.color ?? "#EDF9FD",
-      };
-    })
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
+  const studentEvents: CalendarEvent[] = [];
 
   const initials = student.name
     .split(" ")
@@ -89,17 +58,17 @@ export default async function SingleStudentPage({
   const stats = [
     {
       label: "Latest Score",
-      value: studentResult ? `${studentResult.score}%` : "—",
+      value: "—",
       icon: "📈",
     },
-    { label: "Lessons", value: String(studentEvents.length), icon: "📚" },
+    { label: "Lessons", value: "—", icon: "📚" },
     { label: "Grade", value: student.grade, icon: "🎓" },
     { label: "Class", value: student.className, icon: "🏫" },
   ];
 
   return (
     <div className="grid gap-3 p-3 xl:grid-cols-[2fr_1fr]">
-      <main className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="grid gap-3 md:grid-cols-2">
           <section
             aria-label={`${student.name} profile`}
@@ -108,9 +77,10 @@ export default async function SingleStudentPage({
             <div
               role="img"
               aria-label={`${student.name} profile`}
-              className="flex h-24 w-24 shrink-0 items-center justify-center self-center rounded-full bg-white/70 text-xl font-semibold text-slate-600 sm:self-auto"
+              className={`flex h-24 w-24 shrink-0 items-center justify-center self-center rounded-full bg-cover bg-center text-xl font-semibold text-slate-600 sm:self-auto ${student.photo ? "" : "bg-white/70"}`}
+              style={student.photo ? { backgroundImage: `url("${student.photo}")` } : undefined}
             >
-              {initials}
+              {!student.photo && initials}
             </div>
             <div className="min-w-0">
               <h1 className="text-xl font-semibold text-slate-900">
@@ -182,7 +152,7 @@ export default async function SingleStudentPage({
             />
           </div>
         </section>
-      </main>
+      </div>
 
       <aside className="flex min-w-0 flex-col gap-3">
         <section className="rounded-xl bg-white p-4 shadow-sm">
@@ -203,15 +173,7 @@ export default async function SingleStudentPage({
           </nav>
         </section>
 
-        <Performance
-          score={studentResult ? studentResult.score / 10 : null}
-          periodLabel={
-            studentResult
-              ? `${studentResult.subject} exam · ${studentResult.examDate}`
-              : "No results recorded"
-          }
-        />
-        <Announcement variant="card" />
+        <Performance score={null} periodLabel="Results are not connected yet" />
       </aside>
     </div>
   );

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Announcement from "@/components/Announcement";
 import BigCalendar from "@/components/BigCalendar";
-import Performance from "@/components/Performance";
-import { calendarEvents, teachersData } from "@/lib/data";
+import type { CalendarEvent } from "@/lib/data";
+import { getTeacher } from "@/lib/server/profiles";
+import { z } from "zod";
 
 type SingleTeacherPageProps = {
   params: Promise<{ id: string }>;
@@ -41,30 +41,29 @@ export default async function SingleTeacherPage({
   params,
 }: SingleTeacherPageProps) {
   const { id } = await params;
-  const teacher = teachersData.find((item) => item.id === Number(id));
+  if (!z.uuid().safeParse(id).success) notFound();
+  const teacher = await getTeacher(id);
 
   if (!teacher) {
     notFound();
   }
 
-  const teacherEvents = calendarEvents.filter((event) =>
-    teacher.subjects.includes(event.title),
-  );
+  const teacherEvents: CalendarEvent[] = [];
   const initials = teacher.name
     .split(" ")
     .map((part) => part[0])
     .join("");
 
   const stats = [
-    { label: "Attendance", value: "90%", icon: "🗓️" },
-    { label: "Branches", value: "2", icon: "📚" },
-    { label: "Lessons", value: String(teacherEvents.length), icon: "🧑‍🏫" },
+    { label: "Attendance", value: "—", icon: "🗓️" },
+    { label: "Subjects", value: String(teacher.subjects.length), icon: "📚" },
+    { label: "Lessons", value: "—", icon: "🧑‍🏫" },
     { label: "Classes", value: String(teacher.classes.length), icon: "🏫" },
   ];
 
   return (
     <div className="grid gap-3 p-3 xl:grid-cols-[2fr_1fr]">
-      <main className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="grid gap-3 md:grid-cols-2">
           <section
             aria-label={`${teacher.name} profile`}
@@ -150,7 +149,7 @@ export default async function SingleTeacherPage({
             <BigCalendar events={teacherEvents} variant="profile" />
           </div>
         </section>
-      </main>
+      </div>
 
       <aside className="flex min-w-0 flex-col gap-3">
         <section className="rounded-xl bg-white p-4 shadow-sm">
@@ -171,8 +170,6 @@ export default async function SingleTeacherPage({
           </nav>
         </section>
 
-        <Performance />
-        <Announcement variant="card" />
       </aside>
     </div>
   );

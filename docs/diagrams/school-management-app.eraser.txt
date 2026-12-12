@@ -1,0 +1,225 @@
+// =====================================================================
+// School Management App - one Eraser file, two diagrams on ONE canvas.
+//
+// HOW TO USE (Eraser canvas):
+//   1. Insert > Diagram as Code > Flow Chart. Paste BLOCK 1 only.
+//   2. Insert > Diagram as Code > Entity Relationship Diagram. Paste BLOCK 2 only.
+//   3. Draw a canvas line from the DATABASE box (block 1) to the schema (block 2).
+// Paste each block on its own: the two blocks use different syntax.
+//
+// The ERD type is what draws the table look: dark header row, colored
+// border, columns for field and type, colored pk / fk labels.
+// =====================================================================
+
+
+// ===================== BLOCK 1: ARCHITECTURE (Flow Chart) =====================
+
+title Application architecture
+direction right
+
+Next App [color: purple, colorMode: bold]
+App Router
+Pages
+Components
+Form
+Server Actions
+
+CRUD {
+  Prisma [color: blue, colorMode: bold, icon: prisma]
+  Database [color: green, colorMode: bold, icon: postgres]
+}
+
+Next App > App Router
+Next App > Components
+Next App > Server Actions
+App Router > Pages
+Components > Form
+Form <> Server Actions
+Pages <> Prisma: Data fetching (GET requests)
+Server Actions <> Prisma: POST, update or DELETE request
+Prisma <> Database
+
+
+// ===================== BLOCK 2: DATABASE SCHEMA (ERD) =====================
+
+title School Management App Database Schema
+notation crows-foot
+typeface clean
+colorMode bold
+
+// Rules not drawn as lines:
+// - every table also has createdAt and updatedAt
+// - results: exactly ONE of examId / assignmentId is set
+// - attendance: unique (studentId, lessonId, date)
+
+users [icon: user, color: #6b7280] {
+  id string pk
+  email string unique
+  passwordHash string
+  role "enum(admin, teacher, student, parent)"
+}
+
+grades [color: red] {
+  id string pk
+  level int unique
+}
+
+classes [color: blue] {
+  id string pk
+  name string unique
+  capacity int
+  gradeId string fk
+  supervisorId string fk unique
+}
+
+students [icon: user, color: orange] {
+  id string pk
+  userId string fk unique
+  name string
+  sex "enum(male, female)"
+  birthday date
+  email string unique
+  phone string
+  address string
+  photo string
+  classId string fk
+}
+
+parents [icon: user, color: purple] {
+  id string pk
+  userId string fk unique
+  name string
+  email string
+  phone string
+  address string
+}
+
+student_parents [color: purple] {
+  studentId string pk fk
+  parentId string pk fk
+}
+
+teachers [icon: user, color: green] {
+  id string pk
+  userId string fk unique
+  name string
+  sex "enum(male, female)"
+  birthday date
+  email string unique
+  phone string
+  address string
+  photo string
+}
+
+subjects [color: yellow] {
+  id string pk
+  name string unique
+}
+
+teacher_subjects [color: yellow] {
+  teacherId string pk fk
+  subjectId string pk fk
+}
+
+lessons [color: #0e7490] {
+  id string pk
+  name string
+  day "enum(mon, tue, wed, thu, fri)"
+  startTime time
+  endTime time
+  subjectId string fk
+  teacherId string fk
+  classId string fk
+}
+
+attendance [color: #14b8a6] {
+  id string pk
+  date date
+  status "enum(present, absent, late)"
+  studentId string fk
+  lessonId string fk
+}
+
+exams [color: #9ca3af] {
+  id string pk
+  title string
+  date date
+  lessonId string fk
+}
+
+assignments [color: #f87171] {
+  id string pk
+  title string
+  dueDate date
+  lessonId string fk
+}
+
+results [color: #14b8a6] {
+  id string pk
+  score "decimal(5,2)"
+  studentId string fk
+  examId string fk
+  assignmentId string fk
+}
+
+admins [icon: user, color: red] {
+  id string pk
+  userId string fk unique
+  name string
+}
+
+announcements [color: #0ea5e9] {
+  id string pk
+  title string
+  description string
+  date date
+  classId string fk
+}
+
+events [color: #0ea5e9] {
+  id string pk
+  title string
+  description string
+  startTime datetime
+  endTime datetime
+  classId string fk
+}
+
+// login (one-to-one)
+users.id - admins.userId
+users.id - teachers.userId
+users.id - students.userId
+users.id - parents.userId
+
+// students and parents (many-to-many)
+students.id < student_parents.studentId
+parents.id < student_parents.parentId
+
+// teachers and subjects (many-to-many)
+teachers.id < teacher_subjects.teacherId
+subjects.id < teacher_subjects.subjectId
+
+// class structure
+grades.id < classes.gradeId
+teachers.id - classes.supervisorId
+classes.id < students.classId
+
+// lessons
+subjects.id < lessons.subjectId
+teachers.id < lessons.teacherId
+classes.id < lessons.classId
+
+// assessment
+lessons.id < exams.lessonId
+lessons.id < assignments.lessonId
+students.id < results.studentId
+exams.id < results.examId
+assignments.id < results.assignmentId
+
+// attendance
+students.id < attendance.studentId
+lessons.id < attendance.lessonId
+
+// communication (classId optional)
+classes.id < announcements.classId
+classes.id < events.classId

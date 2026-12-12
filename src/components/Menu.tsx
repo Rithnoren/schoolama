@@ -40,7 +40,14 @@ const iconAssets: Record<MenuIconName, AssetIconName> = {
   logout: "logout",
 };
 
-const menuItems: { label: string; href: string; icon: MenuIconName }[] = [
+type MenuItem = {
+  label: string;
+  href: string;
+  icon: MenuIconName;
+  comingSoon?: boolean;
+};
+
+const menuItems: MenuItem[] = [
   { label: "Home", href: "/admin", icon: "home" },
   { label: "Teachers", href: "/list/teachers", icon: "teachers" },
   { label: "Students", href: "/list/students", icon: "students" },
@@ -51,34 +58,50 @@ const menuItems: { label: string; href: string; icon: MenuIconName }[] = [
   { label: "Exams", href: "/list/exams", icon: "exams" },
   { label: "Assignments", href: "/list/assignments", icon: "assignments" },
   { label: "Results", href: "/results", icon: "results" },
-  { label: "Attendance", href: "/attendance", icon: "attendance" },
+  { label: "Attendance", href: "/attendance", icon: "attendance", comingSoon: true },
   { label: "Events", href: "/list/events", icon: "events" },
-  { label: "Messages", href: "/messages", icon: "messages" },
+  { label: "Messages", href: "/messages", icon: "messages", comingSoon: true },
   { label: "Announcements", href: "/announcements", icon: "announcements" },
 ];
 
-const otherItems: { label: string; href: string; icon: MenuIconName }[] = [
-  { label: "Profile", href: "/profile", icon: "profile" },
-  { label: "Settings", href: "/settings", icon: "settings" },
-  { label: "Logout", href: "/logout", icon: "logout" },
+const otherItems: MenuItem[] = [
+  { label: "Profile", href: "/profile", icon: "profile", comingSoon: true },
+  { label: "Settings", href: "/settings", icon: "settings", comingSoon: true },
+  { label: "Logout", href: "/logout", icon: "logout", comingSoon: true },
 ];
 
-function MenuLink({
-  item,
-}: {
-  item: { label: string; href: string; icon: MenuIconName };
-}) {
+function MenuLink({ item }: { item: MenuItem }) {
+  const content = (
+    <>
+      <Icon
+        name={iconAssets[item.icon]}
+        className="h-[18px] w-[18px] shrink-0"
+      />
+      <span className="whitespace-nowrap">{item.label}</span>
+    </>
+  );
+
+  if (item.comingSoon) {
+    return (
+      <li>
+        <span
+          aria-disabled="true"
+          title="Coming soon"
+          className="flex h-8 cursor-not-allowed items-center gap-3 rounded px-1 text-[13px] opacity-50"
+        >
+          {content}
+        </span>
+      </li>
+    );
+  }
+
   return (
     <li>
       <Link
         href={item.href}
         className="flex h-8 items-center gap-3 rounded px-1 text-[13px] transition-colors hover:bg-[var(--lama-sky)] hover:text-gray-900"
       >
-        <Icon
-          name={iconAssets[item.icon]}
-          className="h-[18px] w-[18px] shrink-0"
-        />
-        <span className="whitespace-nowrap">{item.label}</span>
+        {content}
       </Link>
     </li>
   );

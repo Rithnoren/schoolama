@@ -1,3 +1,10 @@
+import {
+  parentsData,
+  staffCount,
+  studentsData,
+  teachersData,
+} from "@/lib/data";
+
 type UserCardType = "students" | "teacher" | "parent" | "staff";
 
 const userCardData: Record<
@@ -6,22 +13,22 @@ const userCardData: Record<
 > = {
   students: {
     label: "Students",
-    count: "6,123",
+    count: studentsData.length.toLocaleString("en-US"),
     colorClass: "bg-lamaPurple",
   },
   teacher: {
     label: "Teachers",
-    count: "1,123",
+    count: teachersData.length.toLocaleString("en-US"),
     colorClass: "bg-lamaYellow",
   },
   parent: {
     label: "Parents",
-    count: "1,123",
+    count: parentsData.length.toLocaleString("en-US"),
     colorClass: "bg-lamaPurple",
   },
   staff: {
-    label: "Staffs",
-    count: "1,123",
+    label: "Staff",
+    count: staffCount.toLocaleString("en-US"),
     colorClass: "bg-lamaYellow",
   },
 };

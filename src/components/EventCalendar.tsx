@@ -2,35 +2,12 @@
 
 import { useState } from "react";
 import ReactCalendar from "react-calendar";
-import Announcement from "@/components/Announcement";
+import { eventsData } from "@/lib/data";
 
 type ValuePiece = Date | null;
 type Value = ValuePiece | [ValuePiece, ValuePiece];
 
-// TEMPORARY
-const events = [
-  {
-    id: 1,
-    title: "Event 1",
-    date: new Date(2023, 5, 10),
-    Time: "10:00 AM - 11:00 AM",
-    description: "Description for Event 1",
-  },
-  {
-    id: 2,
-    title: "Event 2",
-    date: new Date(2023, 5, 15),
-    Time: "2:00 PM - 3:00 PM",
-    description: "Description for Event 2",
-  },
-  {
-    id: 3,
-    title: "Event 3",
-    date: new Date(2023, 5, 20),
-    Time: "1:00 PM - 2:00 PM",
-    description: "Description for Event 3",
-  }
-];
+const events = eventsData.slice(0, 3);
 
 const EventCalendar = () => {
   const [value, onChange] = useState<Value>(new Date());
@@ -56,11 +33,11 @@ const EventCalendar = () => {
                 {event.title}
               </h3>
               <p className="shrink-0 whitespace-nowrap text-right text-[11px] leading-5 text-slate-500">
-                {event.date.toLocaleDateString()} · {event.Time}
+                {event.date} · {event.startTime} - {event.endTime}
               </p>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              {event.description}
+              {event.location} · {event.className}
             </p>
           </div>
         ))}

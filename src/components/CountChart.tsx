@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
+import { studentsData } from "@/lib/data";
 
 const countAnimationDuration = 800;
 const trackData = [{ name: "Track", value: 1 }];
+const boysCount = studentsData.filter((student) => student.sex === "male").length;
+const girlsCount = studentsData.filter(
+  (student) => student.sex === "female",
+).length;
 
 const CountChart = () => {
-  const boysCount = 1234;
-  const girlsCount = 1134;
   const [displayedCounts, setDisplayedCounts] = useState({ boys: 0, girls: 0 });
 
   useEffect(() => {
@@ -34,7 +37,7 @@ const CountChart = () => {
 
     frameId = requestAnimationFrame(updateCounts);
     return () => cancelAnimationFrame(frameId);
-  }, [boysCount, girlsCount]);
+  }, []);
 
   const totalStudents = boysCount + girlsCount;
   const ringData = (count: number, remainder: number) =>

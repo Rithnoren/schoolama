@@ -6,8 +6,8 @@ import "react-calendar/dist/Calendar.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Lama Dev School Management Dashboard",
-  description: "Next.js School Management System",
+  title: "Schoolama",
+  description: "Schoolama school management dashboard",
 };
 
 export default function RootLayout({
@@ -18,7 +18,6 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        <span className="text-black">test</span>
         {children}
       </body>
     </html>

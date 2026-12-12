@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
-import Pagination from "@/components/Pagination";
+import Pagination, { usePagination } from "@/components/Pagination";
 import { currentUser, eventsData } from "@/lib/data";
 
 type SchoolEvent = {
@@ -32,8 +32,7 @@ const columns = [
 const EventListPage = () => {
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 5;
+  const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
 
   const filteredEvents = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -171,6 +170,7 @@ const EventListPage = () => {
         currentPage={currentPage}
         totalItems={filteredEvents.length}
         pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         onPageChange={setCurrentPage}
       />
     </div>

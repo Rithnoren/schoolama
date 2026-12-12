@@ -1,32 +1,17 @@
 "use client";
 
 import Icon from "@/components/Icon";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import FormModal from "@/components/FormModal";
-import TeacherForm, {
-  type TeacherFormValues,
-} from "@/components/forms/TeacherForm";
+import TeacherForm from "@/modules/teachers/components/TeacherForm";
+import type { TeacherFormValues } from "@/modules/teachers/schemas";
+import type { Teacher } from "@/modules/teachers/types";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
-import Pagination from "@/components/Pagination";
-import { currentUser, teachersData } from "@/lib/data";
-import type { Sex } from "@/lib/schemas/personalDetails";
-
-type Teacher = {
-  id: number;
-  teacherId: string;
-  username?: string;
-  name: string;
-  sex?: Sex;
-  dateOfBirth?: string;
-  email?: string;
-  photo?: string;
-  phone: string;
-  subjects: string[];
-  classes: string[];
-  address: string;
-};
+import Pagination, { usePagination } from "@/components/Pagination";
+import { currentUser } from "@/lib/data";
+import { apiRequest } from "@/lib/client/apiRequest";
 
 const columns = [
   { header: "Info", accessor: "info" },
@@ -45,14 +30,29 @@ type TeacherModalState =
   | null;
 
 const TeacherListPage = () => {
-  const [teachers, setTeachers] = useState<Teacher[]>(() => [...teachersData]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
+  const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
   const [modal, setModal] = useState<TeacherModalState>(null);
   const [isFormDirty, setIsFormDirty] = useState(false);
   const [addNotice, setAddNotice] = useState("");
-  const pageSize = 5;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiRequest<Teacher[]>("/api/teachers", { signal: controller.signal })
+      .then(setTeachers)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setError(error instanceof Error ? error.message : "Unable to load teachers.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   const closeModal = () => {
     setModal(null);
@@ -61,12 +61,14 @@ const TeacherListPage = () => {
 
   const openAddModal = () => {
     setAddNotice("");
+    setError("");
     setIsFormDirty(false);
     setModal({ kind: "form", mode: "create" });
   };
 
   const openEditModal = (teacher: Teacher) => {
     setAddNotice("");
+    setError("");
     setIsFormDirty(false);
     setModal({ kind: "form", mode: "edit", teacher });
   };
@@ -95,90 +97,43 @@ const TeacherListPage = () => {
       );
   }, [teachers, search, sortAscending]);
 
-  const handleAddTeacher = (values: TeacherFormValues) => {
-    const newTeacher: Teacher = {
-      id: teachers.reduce(
-        (largestId, teacher) => Math.max(largestId, teacher.id),
-        0,
-      ) + 1,
-      teacherId: values.teacherId,
-      username: values.username,
-      name: values.name,
-      sex: values.sex || undefined,
-      dateOfBirth: values.dateOfBirth || undefined,
-      email: values.email,
-      photo: values.photo || undefined,
-      phone: values.phone,
-      subjects: values.subjects,
-      classes: values.classes,
-      address: values.address,
-    };
-    const updatedTeachers = [...teachers, newTeacher];
-    const sortedTeachers = [...updatedTeachers].sort((a, b) =>
-      sortAscending
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name),
-    );
-    const newTeacherIndex = sortedTeachers.findIndex(
-      (teacher) => teacher.id === newTeacher.id,
-    );
-
-    setTeachers(updatedTeachers);
-    setSearch("");
-    setCurrentPage(Math.floor(newTeacherIndex / pageSize) + 1);
-    setAddNotice(
-      `${newTeacher.name} was added for this session. Login credentials are not saved because authentication is not connected.`,
-    );
-    closeModal();
+  const saveTeacher = async (values: TeacherFormValues, teacher?: Teacher) => {
+    try {
+      setError("");
+      const saved = await apiRequest<Teacher>(
+        teacher ? `/api/teachers/${teacher.id}` : "/api/teachers",
+        { method: teacher ? "PUT" : "POST", body: JSON.stringify(values) },
+      );
+      const updated = teacher
+        ? teachers.map((item) => item.id === teacher.id ? saved : item)
+        : [...teachers, saved];
+      const sorted = [...updated].sort((a, b) =>
+        sortAscending ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
+      );
+      setTeachers(updated);
+      setSearch("");
+      setCurrentPage(Math.floor(sorted.findIndex((item) => item.id === saved.id) / pageSize) + 1);
+      setAddNotice(`${saved.name} was ${teacher ? "updated" : "added"}.`);
+      closeModal();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to save teacher.");
+    }
   };
 
-  const handleUpdateTeacher = (
-    teacher: Teacher,
-    values: TeacherFormValues,
-  ) => {
-    const updatedTeacher: Teacher = {
-      ...teacher,
-      teacherId: values.teacherId,
-      name: values.name,
-      sex: values.sex || undefined,
-      dateOfBirth: values.dateOfBirth || undefined,
-      email: values.email,
-      photo: values.photo || undefined,
-      phone: values.phone,
-      subjects: values.subjects,
-      classes: values.classes,
-      address: values.address,
-    };
-    const updatedTeachers = teachers.map((item) =>
-      item.id === teacher.id ? updatedTeacher : item,
-    );
-    const sortedTeachers = [...updatedTeachers].sort((a, b) =>
-      sortAscending
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name),
-    );
-    const updatedTeacherIndex = sortedTeachers.findIndex(
-      (item) => item.id === updatedTeacher.id,
-    );
-
-    setTeachers(updatedTeachers);
-    setSearch("");
-    setCurrentPage(Math.floor(updatedTeacherIndex / pageSize) + 1);
-    setAddNotice(`${updatedTeacher.name} was updated for this session.`);
-    closeModal();
-  };
-
-  const handleDeleteTeacher = (teacher: Teacher) => {
-    const updatedTeachers = teachers.filter((item) => item.id !== teacher.id);
-    const lastPage = Math.max(
-      1,
-      Math.ceil((filteredTeachers.length - 1) / pageSize),
-    );
-
-    setTeachers(updatedTeachers);
-    setCurrentPage((page) => Math.min(page, lastPage));
-    setAddNotice(`${teacher.name} was deleted for this session.`);
-    closeModal();
+  const handleDeleteTeacher = async (teacher: Teacher) => {
+    setDeleting(true);
+    setError("");
+    try {
+      await apiRequest<void>(`/api/teachers/${teacher.id}`, { method: "DELETE" });
+      setTeachers((items) => items.filter((item) => item.id !== teacher.id));
+      setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredTeachers.length - 1) / pageSize))));
+      setAddNotice(`${teacher.name} was deleted.`);
+      closeModal();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to delete teacher.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const currentPageTeachers = filteredTeachers.slice(
@@ -310,6 +265,8 @@ const TeacherListPage = () => {
           {addNotice}
         </p>
       )}
+      {loading && <p role="status">Loading teachers...</p>}
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
       <div className="overflow-x-auto">
         <div className="min-w-[1050px]">
@@ -324,6 +281,7 @@ const TeacherListPage = () => {
         currentPage={currentPage}
         totalItems={filteredTeachers.length}
         pageSize={pageSize}
+        onPageSizeChange={changePageSize}
         onPageChange={setCurrentPage}
       />
       {modal?.kind === "form" && (
@@ -332,6 +290,7 @@ const TeacherListPage = () => {
           onClose={closeModal}
           isDirty={isFormDirty}
         >
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {modal.mode === "edit" ? (
             <TeacherForm
               key={`edit-${modal.teacher.id}`}
@@ -339,7 +298,7 @@ const TeacherListPage = () => {
               defaultValues={modal.teacher}
               onDirtyChange={setIsFormDirty}
               onSubmit={(values) =>
-                handleUpdateTeacher(modal.teacher, values)
+                saveTeacher(values, modal.teacher)
               }
             />
           ) : (
@@ -347,7 +306,7 @@ const TeacherListPage = () => {
               key="create-teacher"
               mode="create"
               onDirtyChange={setIsFormDirty}
-              onSubmit={handleAddTeacher}
+              onSubmit={(values) => saveTeacher(values)}
             />
           )}
         </FormModal>
@@ -355,10 +314,11 @@ const TeacherListPage = () => {
       {modal?.kind === "delete" && (
         <FormModal
           title="Delete teacher?"
-          description={`This will remove ${modal.teacher.name} from this session.`}
+          description={`This will delete ${modal.teacher.name} from the database.`}
           role="alertdialog"
           onClose={closeModal}
         >
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex justify-end gap-3">
             <button
               type="button"
@@ -370,6 +330,7 @@ const TeacherListPage = () => {
             <button
               type="button"
               onClick={() => handleDeleteTeacher(modal.teacher)}
+              disabled={deleting}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
             >
               Delete teacher

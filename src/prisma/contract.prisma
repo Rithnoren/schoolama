@@ -1,0 +1,318 @@
+// use prisma-8
+
+// School Management App database contract.
+// Design source: docs/diagrams/school-management-schema.eraser.txt
+
+// ---------- Enums ----------
+
+enum Role {
+  @@type("pg/text@1")
+  admin   = "admin"
+  teacher = "teacher"
+  student = "student"
+  parent  = "parent"
+}
+
+enum Sex {
+  @@type("pg/text@1")
+  male   = "male"
+  female = "female"
+  intersex = "intersex"
+  prefer_not_to_say = "prefer_not_to_say"
+}
+
+enum Day {
+  @@type("pg/text@1")
+  mon = "mon"
+  tue = "tue"
+  wed = "wed"
+  thu = "thu"
+  fri = "fri"
+}
+
+enum AttendanceStatus {
+  @@type("pg/text@1")
+  present = "present"
+  absent  = "absent"
+  late    = "late"
+}
+
+// ---------- Shared members ----------
+
+model mixin Timestamps {
+  createdAt temporal.CreatedAt
+  updatedAt temporal.UpdatedAt
+}
+
+// ---------- Login ----------
+
+model User {
+  id           Uuid   @id @onCreate(uuid(7))
+  email        String @unique
+  passwordHash String
+  role         Role
+  +Timestamps
+
+  admin   Admin?
+  teacher Teacher?
+  student Student?
+  parent  Parent?
+
+  @@map("users")
+}
+
+// ---------- People ----------
+
+model Admin {
+  id     Uuid   @id @onCreate(uuid(7))
+  userId Uuid   @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name   String
+  +Timestamps
+
+  @@map("admins")
+}
+
+model Teacher {
+  id        Uuid    @id @onCreate(uuid(7))
+  userId    Uuid?   @unique
+  user      User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teacherId String  @unique
+  name      String
+  sex       Sex
+  birthday  Date
+  email     String  @unique
+  phone     String
+  address   String
+  photo     String?
+  +Timestamps
+
+  supervisedClass Class?
+  subjects        TeacherSubject[]
+  classes         TeacherClass[]
+  lessons         Lesson[]
+
+  @@map("teachers")
+}
+
+model Student {
+  id       Uuid    @id @onCreate(uuid(7))
+  userId   Uuid?   @unique
+  user     User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentId String  @unique
+  name     String
+  sex      Sex
+  birthday Date
+  email    String  @unique
+  phone    String
+  address  String
+  photo    String?
+  classId  Uuid
+  class    Class   @relation(fields: [classId], references: [id])
+  +Timestamps
+
+  parents    StudentParent[]
+  results    Result[]
+  attendance Attendance[]
+
+  @@map("students")
+}
+
+model Parent {
+  id      Uuid   @id @onCreate(uuid(7))
+  userId  Uuid   @unique
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name    String
+  email   String
+  phone   String
+  address String
+  +Timestamps
+
+  students StudentParent[]
+
+  @@map("parents")
+}
+
+// Many-to-many: a student can have several guardians, a parent several students.
+model StudentParent {
+  studentId Uuid
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  parentId  Uuid
+  parent    Parent  @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, parentId])
+  @@map("student_parents")
+}
+
+// ---------- Academic structure ----------
+
+model Grade {
+  id    Uuid @id @onCreate(uuid(7))
+  level Int  @unique
+  +Timestamps
+
+  classes Class[]
+
+  @@map("grades")
+}
+
+model Class {
+  id           Uuid    @id @onCreate(uuid(7))
+  name         String  @unique
+  capacity     Int
+  gradeId      Uuid
+  grade        Grade   @relation(fields: [gradeId], references: [id])
+  supervisorId Uuid    @unique
+  supervisor   Teacher @relation(fields: [supervisorId], references: [id])
+  +Timestamps
+
+  students      Student[]
+  teachers      TeacherClass[]
+  lessons       Lesson[]
+  announcements Announcement[]
+  events        Event[]
+
+  @@map("classes")
+}
+
+model Subject {
+  id   Uuid   @id @onCreate(uuid(7))
+  name String @unique
+  +Timestamps
+
+  teachers TeacherSubject[]
+  lessons  Lesson[]
+
+  @@map("subjects")
+}
+
+// Many-to-many: a teacher can teach several subjects and vice versa.
+model TeacherSubject {
+  teacherId Uuid
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subjectId Uuid
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([teacherId, subjectId])
+  @@map("teacher_subjects")
+}
+
+model TeacherClass {
+  teacherId Uuid
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classId   Uuid
+  class     Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@id([teacherId, classId])
+  @@map("teacher_classes")
+}
+
+model Lesson {
+  id        Uuid    @id @onCreate(uuid(7))
+  name      String
+  day       Day
+  startTime Time
+  endTime   Time
+  subjectId Uuid
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  teacherId Uuid
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+  classId   Uuid
+  class     Class   @relation(fields: [classId], references: [id])
+  +Timestamps
+
+  exams       Exam[]
+  assignments Assignment[]
+  attendance  Attendance[]
+
+  @@check(expression: sql`"endTime" > "startTime"`, name: "lessons_end_after_start")
+  @@map("lessons")
+}
+
+// ---------- Assessment ----------
+
+model Exam {
+  id       Uuid   @id @onCreate(uuid(7))
+  title    String
+  date     Date
+  lessonId Uuid
+  lesson   Lesson @relation(fields: [lessonId], references: [id])
+  +Timestamps
+
+  results Result[]
+
+  @@map("exams")
+}
+
+model Assignment {
+  id       Uuid   @id @onCreate(uuid(7))
+  title    String
+  dueDate  Date
+  lessonId Uuid
+  lesson   Lesson @relation(fields: [lessonId], references: [id])
+  +Timestamps
+
+  results Result[]
+
+  @@map("assignments")
+}
+
+model Result {
+  id           Uuid        @id @onCreate(uuid(7))
+  score        Decimal(precision: 5, scale: 2)
+  studentId    Uuid
+  student      Student     @relation(fields: [studentId], references: [id])
+  examId       Uuid?
+  exam         Exam?       @relation(fields: [examId], references: [id])
+  assignmentId Uuid?
+  assignment   Assignment? @relation(fields: [assignmentId], references: [id])
+  +Timestamps
+
+  @@unique([studentId, examId])
+  @@unique([studentId, assignmentId])
+  // Exactly one of examId / assignmentId must be set.
+  @@check(expression: sql`num_nonnulls("examId", "assignmentId") = 1`, name: "results_exactly_one_target")
+  @@map("results")
+}
+
+model Attendance {
+  id        Uuid             @id @onCreate(uuid(7))
+  date      Date
+  status    AttendanceStatus
+  studentId Uuid
+  student   Student          @relation(fields: [studentId], references: [id])
+  lessonId  Uuid
+  lesson    Lesson           @relation(fields: [lessonId], references: [id])
+  +Timestamps
+
+  @@unique([studentId, lessonId, date])
+  @@map("attendance")
+}
+
+// ---------- Communication ----------
+
+model Announcement {
+  id          Uuid   @id @onCreate(uuid(7))
+  title       String
+  description String
+  date        Date
+  classId     Uuid?
+  class       Class? @relation(fields: [classId], references: [id])
+  +Timestamps
+
+  @@map("announcements")
+}
+
+model Event {
+  id          Uuid     @id @onCreate(uuid(7))
+  title       String
+  description String
+  startTime   DateTime
+  endTime     DateTime
+  classId     Uuid?
+  class       Class?   @relation(fields: [classId], references: [id])
+  +Timestamps
+
+  @@check(expression: sql`"endTime" > "startTime"`, name: "events_end_after_start")
+  @@map("events")
+}

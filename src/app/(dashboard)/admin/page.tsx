@@ -8,7 +8,7 @@ import Announcement from "@/components/Announcement";
 const AdminPage = () => {
   return (
     <div className="flex flex-col gap-4 p-4 xl:flex-row">
-      <main className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <UserCard type="students" />
           <UserCard type="teacher" />
@@ -30,7 +30,7 @@ const AdminPage = () => {
         <div className="h-[450px] w-full">
           <FinanceChart />
         </div>
-      </main>
+      </div>
 
       <aside className="flex w-full flex-col gap-4 xl:w-[30%]">
         <EventCalendar />

@@ -37,7 +37,7 @@ export default function RecordDetails({
   const details = Object.entries(record).filter(([key]) => key !== "id");
 
   return (
-    <main className="p-4">
+    <div className="p-4">
       <Link
         href={backHref}
         className="text-sm font-medium text-slate-500 hover:text-slate-900 hover:underline"
@@ -61,6 +61,6 @@ export default function RecordDetails({
           ))}
         </dl>
       </section>
-    </main>
+    </div>
   );
 }
