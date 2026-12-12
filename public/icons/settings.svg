@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <g id="icon" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m10 2 1.2 1.4a8 8 0 0 1 1.6 0L14 2l2.2 1.3-.4 1.8a8 8 0 0 1 1.1 1.1l1.8-.4L20 8l-1.4 1.2a8 8 0 0 1 0 1.6L20 12l-1.3 2.2-1.8-.4a8 8 0 0 1-1.1 1.1l.4 1.8L14 18l-1.2-1.4a8 8 0 0 1-1.6 0L10 18l-2.2-1.3.4-1.8a8 8 0 0 1-1.1-1.1l-1.8.4L4 12l1.4-1.2a8 8 0 0 1 0-1.6L4 8l1.3-2.2 1.8.4a8 8 0 0 1 1.1-1.1l-.4-1.8z" transform="translate(2 3) scale(.83)"/>
+    <circle cx="12" cy="12" r="3"/>
+  </g>
+</svg>

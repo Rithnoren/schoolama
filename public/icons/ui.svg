@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="menu-home" viewBox="0 0 20 20">
+    <path d="m3 9 7-6 7 6v8a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="menu-teachers" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m2 7 8-4 8 4-8 4zM5 9v4c2.8 2 7.2 2 10 0V9M18 8v5" />
+      <circle cx="18" cy="15" r="1" />
+    </g>
+  </symbol>
+  <symbol id="menu-people" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="7" cy="7" r="3" />
+      <circle cx="14" cy="8" r="2.5" />
+      <path d="M1.5 17a5.5 5.5 0 0 1 11 0M12 13a4.5 4.5 0 0 1 6.5 4" />
+    </g>
+  </symbol>
+  <symbol id="menu-calendar" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="4" width="15" height="13" rx="1.5" />
+      <path d="M6 2.5v3M14 2.5v3M2.5 8h15M6 11h2M11 11h2M6 14h2" />
+    </g>
+  </symbol>
+  <symbol id="menu-lessons" viewBox="0 0 20 20">
+    <path d="M3 3.5h11a2 2 0 0 1 2 2v12H5a2 2 0 0 1-2-2zM6 7h7M6 10h7M6 13h5M16 7h2v11H5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="menu-exams" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 2.5h7l4 4v11H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" />
+      <path d="M12 2.5v4h4M7 10h6M7 13h6m-6 3 1.5 1.5L12 14" />
+    </g>
+  </symbol>
+  <symbol id="menu-assignments" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 2.5h7l4 4v11H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" />
+      <path d="M12 2.5v4h4M7 10h6M7 13h6" />
+    </g>
+  </symbol>
+  <symbol id="menu-subjects" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 2.5h7l4 4v11H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z" />
+      <path d="M12 2.5v4h4M6.5 10h7M6.5 13h7M6.5 16h4" />
+    </g>
+  </symbol>
+  <symbol id="menu-results" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="8" />
+      <path d="M6 13V9m4 4V6m4 7v-2" />
+    </g>
+  </symbol>
+  <symbol id="menu-attendance" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="6" cy="6" r="2" />
+      <circle cx="14" cy="6" r="2" />
+      <path d="M2.5 16v-2a3.5 3.5 0 0 1 7 0v2zM11 12a3.5 3.5 0 0 1 6.5 2v2H11" />
+    </g>
+  </symbol>
+  <symbol id="menu-messages" viewBox="0 0 20 20">
+    <path d="M3 4h14v10H9l-5 3v-3H3zM6.5 8h7M6.5 11h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="menu-announcements" viewBox="0 0 20 20">
+    <path d="m3 9 12-4v10L3 11zM15 8h2a2 2 0 0 1 0 4h-2M5 12l1.5 5h3L8 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="menu-profile" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="8" />
+      <circle cx="10" cy="7" r="2.5" />
+      <path d="M5.5 16a4.5 4.5 0 0 1 9 0" />
+    </g>
+  </symbol>
+  <symbol id="menu-settings" viewBox="0 0 20 20">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="3" />
+      <path d="m8.5 2 .5 1.7a6.7 6.7 0 0 1 2 0L12.5 2l2 1.2-.7 1.7a7 7 0 0 1 1.4 1.4l1.8-.2.7 2.2-1.5 1a7 7 0 0 1 0 2l1.5 1-.7 2.2-1.8-.2a7 7 0 0 1-1.4 1.4l.7 1.7-2 1.2-1.5-1.7a6.7 6.7 0 0 1-2 0L7.5 20l-2-1.2.7-1.7a7 7 0 0 1-1.4-1.4l-1.8.2-.7-2.2 1.5-1a7 7 0 0 1 0-2l-1.5-1L3 7.5l1.8.2a7 7 0 0 1 1.4-1.4l-.7-1.7z" />
+    </g>
+  </symbol>
+  <symbol id="menu-logout" viewBox="0 0 20 20">
+    <path d="M9 3H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h5M12 7l4 3-4 3M7 10h9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="school-logo" viewBox="0 0 28 28">
+    <path d="M3 9.5 14 4l11 5.5-11 5.5z" fill="#7DD3D8" />
+    <path d="M7 12v6c4 3 10 3 14 0v-6l-7 3.5z" fill="#A5DCE1" />
+    <path d="M24 10v7" fill="none" stroke="#F59E9B" stroke-width="2" stroke-linecap="round" />
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="10.8" cy="10.8" r="6.8" />
+      <path d="m16 16 4.5 4.5" />
+    </g>
+  </symbol>
+  <symbol id="table-search" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </g>
+  </symbol>
+  <symbol id="topbar-messages" viewBox="0 0 24 24">
+    <path d="M12 3.5a8.5 8.5 0 0 0-7.1 13.2L4 20l3.5-.9A8.5 8.5 0 1 0 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+    <g fill="currentColor">
+      <circle cx="8" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="16" cy="12" r="1" />
+    </g>
+  </symbol>
+  <symbol id="topbar-announcements" viewBox="0 0 24 24">
+    <path d="m4 10 13-5v14L4 14zM17 9h2a2 2 0 0 1 0 6h-2M6 15l1.5 5h3L9 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="topbar-user" viewBox="0 0 24 24">
+    <circle cx="12" cy="8" r="3.2" fill="currentColor" />
+    <path d="M5.5 20a6.5 6.5 0 0 1 13 0" fill="currentColor" />
+  </symbol>
+  <symbol id="eye" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </g>
+  </symbol>
+  <symbol id="trash" viewBox="0 0 24 24">
+    <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="filter" viewBox="0 0 24 24">
+    <path d="M4 5h16l-6 7v5l-4 2v-7L4 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="sort" viewBox="0 0 24 24">
+    <path d="M8 4v16m0 0-4-4m4 4 4-4M16 20V4m0 0-4 4m4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </symbol>
+  <symbol id="add" viewBox="0 0 24 24">
+    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </symbol>
+</svg>
