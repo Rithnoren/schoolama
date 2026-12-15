@@ -6,7 +6,6 @@ import { deleteProfile, getStudent, saveStudent, studentInputSchema } from "@/li
 type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: Context) {
-  await auth.protect();
   try {
     await requireApiRole("admin", "teacher", "parent");
     const student = await getStudent(await routeId(context));
@@ -18,7 +17,6 @@ export async function GET(_request: Request, context: Context) {
 }
 
 export async function PUT(request: Request, context: Context) {
-  await auth.protect();
   try {
     await requireApiRole("admin");
     const id = await routeId(context);
@@ -29,7 +27,6 @@ export async function PUT(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
-  await auth.protect();
   try {
     await requireApiRole("admin");
     await deleteProfile("students", await routeId(context));
@@ -38,4 +35,3 @@ export async function DELETE(_request: Request, context: Context) {
     return errorResponse(error);
   }
 }
-import { auth } from "@clerk/nextjs/server";

@@ -1,4 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
 import { readInput, routeId } from "@/lib/server/api";
 import { requireApiRole } from "@/lib/server/authorization";
 import { errorResponse, RequestError } from "@/lib/server/errors";
@@ -10,7 +9,6 @@ type Context = { params: Promise<{ id: string }> };
 const roleUpdateSchema = z.object({ role: userRoleSchema });
 
 export async function PATCH(request: Request, context: Context) {
-  await auth.protect();
   try {
     const currentUser = await requireApiRole("admin");
     const id = await routeId(context);
@@ -33,7 +31,6 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function POST(request: Request, context: Context) {
-  await auth.protect();
   try {
     const currentUser = await requireApiRole("admin");
     const id = await routeId(context);

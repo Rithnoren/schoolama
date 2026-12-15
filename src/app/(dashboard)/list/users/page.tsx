@@ -38,7 +38,7 @@ export default function UsersPage() {
     setLoading(true);
     setError("");
     try {
-      const body = await responseBody(await fetch("/api/users"));
+      const body = await responseBody(await fetch("/api/users", { cache: "no-store" }));
       setUsers(body.users);
       setCurrentUserId(body.currentUserId);
     } catch (caught) {

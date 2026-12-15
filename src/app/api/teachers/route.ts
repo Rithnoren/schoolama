@@ -4,17 +4,17 @@ import { readInput } from "@/lib/server/api";
 import { listTeachers, saveTeacher, teacherInputSchema } from "@/lib/server/profiles";
 
 export async function GET() {
-  await auth.protect();
   try {
     await requireApiRole("admin", "teacher", "parent");
-    return Response.json(await listTeachers());
+    return Response.json(await listTeachers(), {
+      headers: { "Cache-Control": "private, max-age=5, stale-while-revalidate=15" },
+    });
   } catch (error) {
     return errorResponse(error);
   }
 }
 
 export async function POST(request: Request) {
-  await auth.protect();
   try {
     await requireApiRole("admin");
     const input = await readInput(request, teacherInputSchema);
@@ -23,4 +23,3 @@ export async function POST(request: Request) {
     return errorResponse(error);
   }
 }
-import { auth } from "@clerk/nextjs/server";

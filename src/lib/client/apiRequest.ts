@@ -2,7 +2,7 @@ export async function apiRequest<T>(url: string, options?: RequestInit): Promise
   const response = await fetch(url, {
     ...options,
     headers: { "Content-Type": "application/json", ...options?.headers },
-    cache: "no-store",
+    cache: options?.method && options.method !== "GET" ? "no-store" : "default",
   });
   if (!response.ok) {
     if (response.headers.get("content-type")?.includes("application/json")) {

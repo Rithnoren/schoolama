@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { db } from "@/prisma/db";
 import { RequestError } from "./errors";
 
@@ -16,22 +17,16 @@ type AppUser = {
   mustChangePassword: boolean;
 };
 
-export async function getCurrentAppUser(): Promise<AppUser> {
-  const { userId } = await auth.protect();
+export const getCurrentAppUser = cache(async (): Promise<AppUser> => {
+  const { userId } = await auth();
+  if (!userId) throw new RequestError("You must be signed in.", 401);
+  const linkedUser = await db.orm.public.User.where({ clerkId: userId }).first();
+  if (linkedUser) return linkedUser;
+
   const clerkUser = await currentUser();
   if (!clerkUser) throw new Error("Authenticated Clerk user could not be loaded.");
-
   const username = clerkUser.username?.trim().toLowerCase() || null;
   const email = clerkUser.primaryEmailAddress?.emailAddress?.trim().toLowerCase() || null;
-
-  const linkedUser = await db.orm.public.User.where({ clerkId: userId }).first();
-  if (linkedUser) {
-    const updated = await db.orm.public.User
-      .where({ id: linkedUser.id })
-      .update({ username, email });
-    if (!updated) throw new Error("The application user could not be updated from Clerk.");
-    return updated;
-  }
 
   const usernameUser = username
     ? await db.orm.public.User.where({ username }).first()
@@ -59,7 +54,7 @@ export async function getCurrentAppUser(): Promise<AppUser> {
     passwordHash: "clerk-managed",
     role: "student",
   });
-}
+});
 
 export async function requireApiRole(...roles: AppRole[]): Promise<AppUser> {
   const user = await getCurrentAppUser();
