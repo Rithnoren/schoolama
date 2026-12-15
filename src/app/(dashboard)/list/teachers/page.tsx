@@ -10,7 +10,7 @@ import type { Teacher } from "@/modules/teachers/types";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
 import Pagination, { usePagination } from "@/components/Pagination";
-import { currentUser } from "@/lib/data";
+import { useAppRole } from "@/components/AppRoleProvider";
 import { apiRequest } from "@/lib/client/apiRequest";
 
 const columns = [
@@ -30,6 +30,7 @@ type TeacherModalState =
   | null;
 
 const TeacherListPage = () => {
+  const currentRole = useAppRole();
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -184,7 +185,7 @@ const TeacherListPage = () => {
       <td className="px-2 py-3">{item.address}</td>
       <td className="px-2 py-3">
         <div className="flex justify-end gap-2">
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Edit ${item.name}`}
@@ -195,7 +196,7 @@ const TeacherListPage = () => {
               <Icon name="edit" className="h-4 w-4" />
             </button>
           )}
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Delete ${item.name}`}

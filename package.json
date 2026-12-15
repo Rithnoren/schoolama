@@ -10,10 +10,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "seed": "tsx src/prisma/seed.ts",
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.0",
     "@hookform/resolvers": "^7.0.13",
     "@prisma/orm-family-sql": "^8.0.0-rc.28",
     "@prisma/orm-framework": "^8.0.0-rc.28",
@@ -44,6 +46,7 @@
     "eslint-config-next": "^16.5.1",
     "prisma": "^8.0.0-rc.43",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }

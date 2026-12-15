@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
 import Pagination, { usePagination } from "@/components/Pagination";
-import { currentUser, eventsData } from "@/lib/data";
+import { eventsData } from "@/lib/data";
+import { useAppRole } from "@/components/AppRoleProvider";
 
 type SchoolEvent = {
   id: number;
@@ -30,6 +31,7 @@ const columns = [
 ];
 
 const EventListPage = () => {
+  const currentRole = useAppRole();
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
   const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
@@ -100,7 +102,7 @@ const EventListPage = () => {
           >
             <Icon name="edit" className="h-4 w-4" />
           </span>
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Delete ${event.title}`}

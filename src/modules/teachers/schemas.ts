@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { personalDetailsSchema } from "@/lib/schemas/personalDetails";
+import { accountCredentialsSchema } from "@/lib/schemas/accountCredentials";
 
 const commaSeparatedList = (itemName: string, required = true) =>
   z
@@ -15,7 +16,9 @@ const commaSeparatedList = (itemName: string, required = true) =>
 const teacherFormBaseSchema = personalDetailsSchema
   .extend({
     teacherId: z.string().trim().min(1, "Teacher ID is required."),
-    name: z.string().trim().min(2, "Name must be at least 2 characters."),
+    firstName: z.string().trim().min(1, "First name is required.").max(100),
+    lastName: z.string().trim().min(1, "Surname is required.").max(100),
+    name: z.string().optional(),
     email: z.string().trim().email("Enter a valid email address."),
     phone: z
       .string()
@@ -28,7 +31,10 @@ const teacherFormBaseSchema = personalDetailsSchema
     address: z.string().trim().min(5, "Address must be at least 5 characters."),
   });
 
-export const teacherFormSchema = teacherFormBaseSchema.superRefine(
+export const teacherFormSchema = teacherFormBaseSchema
+  .merge(accountCredentialsSchema)
+  .extend({ mustChangePassword: z.boolean().default(false) })
+  .superRefine(
   (values, context) => {
     if (values.sex === "") {
       context.addIssue({
@@ -47,7 +53,22 @@ export const teacherFormSchema = teacherFormBaseSchema.superRefine(
   },
 );
 
-export const teacherEditFormSchema = teacherFormSchema;
+export const teacherEditFormSchema = teacherFormBaseSchema.merge(
+  accountCredentialsSchema.partial().extend({
+    mustChangePassword: z.boolean().default(false),
+    password: z.preprocess(
+      (value) => value === "" ? undefined : value,
+      accountCredentialsSchema.shape.password.optional(),
+    ),
+  }),
+).superRefine((values, context) => {
+  if (values.sex === "") {
+    context.addIssue({ code: "custom", path: ["sex"], message: "Select a sex." });
+  }
+  if (values.dateOfBirth === "") {
+    context.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth is required." });
+  }
+});
 
 export type TeacherFormValues = z.output<typeof teacherEditFormSchema>;
 export type TeacherFormInput = z.input<typeof teacherEditFormSchema>;

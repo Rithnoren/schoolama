@@ -48,8 +48,11 @@ model mixin Timestamps {
 
 model User {
   id           Uuid   @id @onCreate(uuid(7))
-  email        String @unique
+  clerkId      String? @unique
+  username     String? @unique
+  email        String? @unique
   passwordHash String
+  mustChangePassword Boolean @default(false)
   role         Role
   +Timestamps
 
@@ -79,6 +82,8 @@ model Teacher {
   user      User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
   teacherId String  @unique
   name      String
+  firstName String?
+  lastName  String?
   sex       Sex
   birthday  Date
   email     String  @unique
@@ -101,6 +106,8 @@ model Student {
   user     User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
   studentId String  @unique
   name     String
+  firstName String?
+  lastName  String?
   sex      Sex
   birthday Date
   email    String  @unique
@@ -123,6 +130,8 @@ model Parent {
   userId  Uuid   @unique
   user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   name    String
+  firstName String?
+  lastName  String?
   email   String
   phone   String
   address String

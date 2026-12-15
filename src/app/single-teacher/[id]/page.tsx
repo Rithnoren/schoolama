@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 type SingleTeacherRouteProps = {
@@ -7,6 +8,7 @@ type SingleTeacherRouteProps = {
 export default async function SingleTeacherRoute({
   params,
 }: SingleTeacherRouteProps) {
+  await auth.protect();
   const { id } = await params;
   redirect(`/list/teachers/${encodeURIComponent(id)}`);
 }

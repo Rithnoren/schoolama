@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RequestError } from "./database";
+import { RequestError } from "./errors";
 
 export async function readInput<T extends z.ZodType>(request: Request, schema: T) {
   const contentType = request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();

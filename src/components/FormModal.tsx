@@ -144,7 +144,7 @@ export default function FormModal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
+        className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500"
       >
         <header className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 id={titleId} className="text-lg font-semibold text-slate-900">

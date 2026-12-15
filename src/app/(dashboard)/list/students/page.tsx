@@ -10,7 +10,7 @@ import type { Student } from "@/modules/students/types";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
 import Pagination, { usePagination } from "@/components/Pagination";
-import { currentUser } from "@/lib/data";
+import { useAppRole } from "@/components/AppRoleProvider";
 import { apiRequest } from "@/lib/client/apiRequest";
 
 const StudentForm = dynamic(
@@ -41,6 +41,7 @@ const columns = [
 ];
 
 const StudentListPage = () => {
+  const currentRole = useAppRole();
   const [students, setStudents] = useState<Student[]>([]);
   const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -205,7 +206,7 @@ const StudentListPage = () => {
       <td className="px-2 py-3">{student.address}</td>
       <td className="px-2 py-3">
         <div className="flex justify-end gap-2">
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Edit ${student.name}`}
@@ -216,7 +217,7 @@ const StudentListPage = () => {
               <Icon name="edit" className="h-4 w-4" />
             </button>
           )}
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Delete ${student.name}`}

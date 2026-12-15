@@ -1,12 +1,16 @@
 import "server-only";
+import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
-import type { PoolClient } from "pg";
 import type { Student } from "@/modules/students/types";
 import type { Teacher } from "@/modules/teachers/types";
-import { getPool, RequestError, transaction } from "./database";
+import type { Parent } from "@/modules/parents/types";
+import { db } from "@/prisma/db";
+import { createClerkUser, deleteClerkUser } from "./users";
+import { RequestError } from "./errors";
 
 const profileSchema = z.object({
-  name: z.string().trim().min(2).max(200),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
   sex: z.enum(["male", "female", "intersex", "prefer_not_to_say"]),
   dateOfBirth: z.iso.date().refine((date) => date <= new Date().toISOString().slice(0, 10)),
   email: z.email().max(254),
@@ -21,183 +25,470 @@ export const studentInputSchema = profileSchema.extend({
   className: z.string().trim().min(1).max(100),
   classCapacity: z.coerce.number().int().positive().max(10000).optional(),
   supervisorId: z.string().uuid().optional().or(z.literal("")),
+  password: z.string().min(8).max(128).optional(),
+  mustChangePassword: z.boolean().default(false),
 });
 
 export const teacherInputSchema = profileSchema.extend({
   teacherId: z.string().trim().min(1).max(100),
   subjects: z.array(z.string().trim().min(1).max(100)).max(100),
   classes: z.array(z.string().trim().min(1).max(100)).max(100),
+  password: z.string().min(8).max(128).optional(),
+  mustChangePassword: z.boolean().default(false),
+});
+
+export const parentInputSchema = z.object({
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  email: z.email().max(254),
+  phone: z.string().trim().min(7).max(25).regex(/^[0-9+().\-\s]+$/),
+  address: z.string().trim().min(5).max(1000),
+  studentIds: z.array(z.uuid()).max(100),
+  password: z.string().min(8).max(128).optional(),
+  mustChangePassword: z.boolean().default(false),
 });
 
 type StudentInput = z.output<typeof studentInputSchema>;
 type TeacherInput = z.output<typeof teacherInputSchema>;
+type ParentInput = z.output<typeof parentInputSchema>;
 
-async function newId(client: PoolClient) {
-  const result = await client.query<{ id: string }>("SELECT uuidv7() AS id");
-  return result.rows[0].id;
+type DatabaseClient = Pick<typeof db, "orm">;
+
+function studentQuery(client: DatabaseClient) {
+  return client.orm.public.Student
+    .select(
+      "id",
+      "studentId",
+      "name",
+      "firstName",
+      "lastName",
+      "sex",
+      "birthday",
+      "photo",
+      "email",
+      "phone",
+      "address",
+    )
+    .include("class", (schoolClass) =>
+      schoolClass
+        .select("name")
+        .include("grade", (grade) => grade.select("level")),
+    )
+    .include("user", (user) => user.select("username"))
+    .orderBy((student) => student.name.asc())
+    .orderBy((student) => student.id.asc());
 }
 
-const studentsQuery = `
-  SELECT s.id, s."studentId", s.name, s.sex,
-         to_char(s.birthday, 'YYYY-MM-DD') AS "dateOfBirth",
-         COALESCE(s.photo, '') AS photo, s.email, g.level::text AS grade, c.name AS "className",
-         s.phone, s.address
-  FROM students s JOIN classes c ON c.id = s."classId"
-  JOIN grades g ON g.id = c."gradeId"`;
-
-const teachersQuery = `
-  SELECT t.id, t."teacherId", t.name, t.sex,
-         to_char(t.birthday, 'YYYY-MM-DD') AS "dateOfBirth",
-         t.email, COALESCE(t.photo, '') AS photo, t.phone, t.address,
-         ARRAY(SELECT s.name FROM teacher_subjects ts
-               JOIN subjects s ON s.id = ts."subjectId"
-               WHERE ts."teacherId" = t.id ORDER BY s.name) AS subjects,
-         ARRAY(SELECT c.name FROM teacher_classes tc
-               JOIN classes c ON c.id = tc."classId"
-               WHERE tc."teacherId" = t.id ORDER BY c.name) AS classes
-  FROM teachers t`;
+function teacherQuery(client: DatabaseClient) {
+  return client.orm.public.Teacher
+    .select(
+      "id",
+      "teacherId",
+      "name",
+      "firstName",
+      "lastName",
+      "sex",
+      "birthday",
+      "email",
+      "photo",
+      "phone",
+      "address",
+    )
+    .include("subjects", (teacherSubjects) =>
+      teacherSubjects
+        .include("subject", (subject) => subject.select("name"))
+        .orderBy((teacherSubject) => teacherSubject.subject.name.asc()),
+    )
+    .include("classes", (teacherClasses) =>
+      teacherClasses
+        .include("class", (schoolClass) => schoolClass.select("name"))
+        .orderBy((teacherClass) => teacherClass.class.name.asc()),
+    )
+    .include("user", (user) => user.select("username"))
+    .orderBy((teacher) => teacher.name.asc())
+    .orderBy((teacher) => teacher.id.asc());
+}
 
 export async function listStudents() {
-  return (await getPool().query<Student>(`${studentsQuery} ORDER BY s.name, s.id`)).rows;
+  return (await studentQuery(db).all()).map(toStudent);
 }
 
 export async function getStudent(id: string) {
-  return (await getPool().query<Student>(`${studentsQuery} WHERE s.id = $1`, [id])).rows[0] ?? null;
+  const row = await studentQuery(db).where({ id }).first();
+  return row ? toStudent(row) : null;
 }
 
 export async function listTeachers() {
-  return (await getPool().query<Teacher>(`${teachersQuery} ORDER BY t.name, t.id`)).rows;
+  return (await teacherQuery(db).all()).map(toTeacher);
 }
 
 export async function getTeacher(id: string) {
-  return (await getPool().query<Teacher>(`${teachersQuery} WHERE t.id = $1`, [id])).rows[0] ?? null;
+  const row = await teacherQuery(db).where({ id }).first();
+  return row ? toTeacher(row) : null;
 }
 
-async function findOrCreateClass(client: PoolClient, input: StudentInput) {
+function toStudent(row: Awaited<ReturnType<ReturnType<typeof studentQuery>["first"]>> & {}): Student {
+  if (!row.class?.grade) throw new Error("Student class data could not be read.");
+  return {
+    id: row.id,
+    studentId: row.studentId,
+    username: row.user?.username ?? undefined,
+    name: row.name,
+    firstName: row.firstName ?? undefined,
+    lastName: row.lastName ?? undefined,
+    sex: row.sex,
+    dateOfBirth: row.birthday,
+    photo: row.photo ?? "",
+    email: row.email,
+    grade: String(row.class.grade.level),
+    className: row.class.name,
+    phone: row.phone,
+    address: row.address,
+  };
+}
+
+function toTeacher(row: NonNullable<Awaited<ReturnType<ReturnType<typeof teacherQuery>["first"]>>>): Teacher {
+  const subjects = row.subjects.map(({ subject }) => {
+    if (!subject) throw new Error("Teacher subject data could not be read.");
+    return subject.name;
+  });
+  const classes = row.classes.map(({ class: schoolClass }) => {
+    if (!schoolClass) throw new Error("Teacher class data could not be read.");
+    return schoolClass.name;
+  });
+
+  return {
+    id: row.id,
+    teacherId: row.teacherId,
+    username: row.user?.username ?? undefined,
+    name: row.name,
+    firstName: row.firstName ?? undefined,
+    lastName: row.lastName ?? undefined,
+    sex: row.sex,
+    dateOfBirth: row.birthday,
+    email: row.email,
+    photo: row.photo ?? "",
+    phone: row.phone,
+    subjects,
+    classes,
+    address: row.address,
+  };
+}
+
+export async function listParents(): Promise<Parent[]> {
+  const rows = await db.orm.public.Parent
+    .select("id", "name", "firstName", "lastName", "email", "phone", "address")
+    .include("user", (user) => user.select("username"))
+    .include("students", (studentParents) =>
+      studentParents.include("student", (student) =>
+        student.select("id", "name"),
+      ),
+    )
+    .orderBy((parent) => parent.name.asc())
+    .orderBy((parent) => parent.id.asc())
+    .all();
+
+  return rows.map((row) => ({
+    id: row.id,
+    username: row.user?.username ?? undefined,
+    name: row.name,
+    firstName: row.firstName ?? undefined,
+    lastName: row.lastName ?? undefined,
+    email: row.email,
+    phone: row.phone,
+    address: row.address,
+    students: row.students
+      .flatMap(({ student }) => student ? [{ id: student.id, name: student.name }] : [])
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+}
+
+async function findOrCreateClass(client: DatabaseClient, input: StudentInput) {
   const grade = Number(input.grade);
-  const existing = await client.query<{ id: string; level: number; capacity: number }>(
-    `SELECT c.id, g.level, c.capacity FROM classes c
-     JOIN grades g ON g.id = c."gradeId" WHERE c.name = $1 FOR UPDATE OF c`,
-    [input.className],
-  );
-  if (existing.rows[0]) {
-    if (existing.rows[0].level !== grade) {
+  const existingClass = await client.orm.public.Class
+    .where({ name: input.className })
+    .forUpdate()
+    .first();
+  if (existingClass) {
+    const existingGrade = await client.orm.public.Grade.first({ id: existingClass.gradeId });
+    if (!existingGrade) throw new Error("The class grade could not be read.");
+    if (existingGrade.level !== grade) {
       throw new RequestError("The class belongs to a different grade.", 400);
     }
-    return existing.rows[0];
+    return {
+      id: existingClass.id,
+      level: existingGrade.level,
+      capacity: existingClass.capacity,
+    };
   }
+
   if (!input.classCapacity || !input.supervisorId) {
     throw new RequestError("A new class needs a capacity and supervising teacher.", 400);
   }
-  const supervisor = await client.query("SELECT id FROM teachers WHERE id = $1", [input.supervisorId]);
-  if (!supervisor.rowCount) throw new RequestError("Supervising teacher not found.", 400);
-  const supervisedClass = await client.query('SELECT id FROM classes WHERE "supervisorId" = $1', [input.supervisorId]);
-  if (supervisedClass.rowCount) {
+
+  const supervisor = await client.orm.public.Teacher.first({ id: input.supervisorId });
+  if (!supervisor) throw new RequestError("Supervising teacher not found.", 400);
+
+  const supervisedClass = await client.orm.public.Class
+    .where({ supervisorId: input.supervisorId })
+    .first();
+  if (supervisedClass) {
     throw new RequestError("This teacher already supervises a class.", 409);
   }
-  await client.query(
-    `INSERT INTO grades (id, level, "createdAt", "updatedAt")
-     VALUES ($1, $2, now(), now()) ON CONFLICT (level) DO NOTHING`,
-    [await newId(client), grade],
-  );
-  const gradeRow = await client.query<{ id: string }>("SELECT id FROM grades WHERE level = $1", [grade]);
-  const id = await newId(client);
-  await client.query(
-    `INSERT INTO classes (id, name, capacity, "gradeId", "supervisorId", "createdAt", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5, now(), now())`,
-    [id, input.className, input.classCapacity, gradeRow.rows[0].id, input.supervisorId],
-  );
-  return { id, level: grade, capacity: input.classCapacity };
+
+  const targetGrade = await client.orm.public.Grade.upsert({
+    create: { level: grade },
+    update: { level: grade },
+  });
+  const schoolClass = await client.orm.public.Class.create({
+    name: input.className,
+    capacity: input.classCapacity,
+    gradeId: targetGrade.id,
+    supervisorId: input.supervisorId,
+  });
+
+  return { id: schoolClass.id, level: grade, capacity: input.classCapacity };
 }
 
 export async function saveStudent(input: StudentInput, id?: string) {
-  return transaction(async (client) => {
-    const studentId = id ?? await newId(client);
-    if (id) {
-      const current = await client.query("SELECT id FROM students WHERE id = $1", [id]);
-      if (!current.rowCount) throw new RequestError("Student not found.", 404);
+  if (!id && !input.password) {
+    throw new RequestError("A login password is required for a new student.", 400);
+  }
+  const clerkUser = !id ? await createClerkUser(input.email, input.password!) : null;
+  try {
+    return await db.transaction(async (client) => {
+      let userId: string | undefined;
+      if (id) {
+        const current = await client.orm.public.Student.first({ id });
+        if (!current) throw new RequestError("Student not found.", 404);
+        userId = current.userId ?? undefined;
+        if (input.password && userId) {
+          const linkedUser = await client.orm.public.User.first({ id: userId });
+          if (!linkedUser?.clerkId) throw new RequestError("This student has no linked login account.", 400);
+          const clerk = await clerkClient();
+          await clerk.users.updateUser(linkedUser.clerkId, { password: input.password });
+          await client.orm.public.User.where({ id: userId }).update({
+            mustChangePassword: input.mustChangePassword,
+          });
+        }
+      } else {
+        const user = await client.orm.public.User.create({
+          clerkId: clerkUser!.id,
+          username: null,
+          email: input.email,
+          passwordHash: "clerk-managed",
+          role: "student",
+          mustChangePassword: input.mustChangePassword,
+        });
+        userId = user.id;
+      }
+
+      const targetClass = await findOrCreateClass(client, input);
+      const classStudents = client.orm.public.Student.where({ classId: targetClass.id });
+      const { count } = await (id
+        ? classStudents.where((student) => student.id.neq(id))
+        : classStudents
+      ).aggregate((aggregate) => ({ count: aggregate.count() }));
+      if (count >= targetClass.capacity) {
+        throw new RequestError("This class is full.", 409);
+      }
+
+      const data = {
+        userId,
+        studentId: input.studentId,
+        name: `${input.firstName} ${input.lastName}`,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        sex: input.sex,
+        birthday: input.dateOfBirth,
+        email: input.email,
+        phone: input.phone,
+        address: input.address,
+        photo: input.photo || null,
+        classId: targetClass.id,
+      };
+      const saved = id
+        ? await client.orm.public.Student.where({ id }).update(data)
+        : await client.orm.public.Student.create(data);
+      if (!saved) {
+        throw new RequestError("Student not found.", 404);
+      }
+
+      const row = await studentQuery(client).where({ id: saved.id }).first();
+      if (!row) throw new Error("Saved student could not be read.");
+      return toStudent(row);
+    });
+  } catch (error) {
+    if (clerkUser) {
+      try { await deleteClerkUser(clerkUser.id); }
+      catch (cleanupError) { console.error("Failed to remove Clerk user after student error:", cleanupError); }
     }
-    const targetClass = await findOrCreateClass(client, input);
-    const count = await client.query<{ count: string }>(
-      `SELECT count(*) FROM students WHERE "classId" = $1 AND id <> $2`,
-      [targetClass.id, studentId],
-    );
-    if (Number(count.rows[0].count) >= targetClass.capacity) {
-      throw new RequestError("This class is full.", 409);
-    }
-    const values = [
-      studentId, input.studentId, input.name, input.sex, input.dateOfBirth,
-      input.email, input.phone, input.address, input.photo || null, targetClass.id,
-    ];
-    if (id) {
-      await client.query(
-        `UPDATE students SET "studentId"=$2, name=$3, sex=$4, birthday=$5,
-         email=$6, phone=$7, address=$8, photo=$9, "classId"=$10, "updatedAt"=now()
-         WHERE id=$1`, values,
-      );
-    } else {
-      await client.query(
-        `INSERT INTO students (id, "studentId", name, sex, birthday, email, phone,
-         address, photo, "classId", "createdAt", "updatedAt")
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now(),now())`, values,
-      );
-    }
-    const saved = await client.query<Student>(`${studentsQuery} WHERE s.id = $1`, [studentId]);
-    if (!saved.rows[0]) throw new Error("Saved student could not be read.");
-    return saved.rows[0];
-  });
+    throw error;
+  }
 }
 
 export async function saveTeacher(input: TeacherInput, id?: string) {
-  return transaction(async (client) => {
-    const teacherId = id ?? await newId(client);
-    const values = [
-      teacherId, input.teacherId, input.name, input.sex, input.dateOfBirth,
-      input.email, input.phone, input.address, input.photo || null,
-    ];
-    if (id) {
-      const updated = await client.query(
-        `UPDATE teachers SET "teacherId"=$2, name=$3, sex=$4, birthday=$5,
-         email=$6, phone=$7, address=$8, photo=$9, "updatedAt"=now() WHERE id=$1`, values,
-      );
-      if (!updated.rowCount) throw new RequestError("Teacher not found.", 404);
-    } else {
-      await client.query(
-        `INSERT INTO teachers (id, "teacherId", name, sex, birthday, email, phone,
-         address, photo, "createdAt", "updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now(),now())`,
-        values,
-      );
-    }
-    await client.query('DELETE FROM teacher_subjects WHERE "teacherId" = $1', [teacherId]);
+  if (!id && !input.password) {
+    throw new RequestError("A login password is required for a new teacher.", 400);
+  }
+  const clerkUser = !id ? await createClerkUser(input.email, input.password!) : null;
+  try {
+    return await db.transaction(async (client) => {
+      let userId: string | undefined;
+      if (id) {
+        const current = await client.orm.public.Teacher.first({ id });
+        if (!current) throw new RequestError("Teacher not found.", 404);
+        userId = current.userId ?? undefined;
+        if (input.password && userId) {
+          const linkedUser = await client.orm.public.User.first({ id: userId });
+          if (!linkedUser?.clerkId) throw new RequestError("This teacher has no linked login account.", 400);
+          const clerk = await clerkClient();
+          await clerk.users.updateUser(linkedUser.clerkId, { password: input.password });
+          await client.orm.public.User.where({ id: userId }).update({
+            mustChangePassword: input.mustChangePassword,
+          });
+        }
+      } else {
+        const user = await client.orm.public.User.create({
+          clerkId: clerkUser!.id,
+          username: null,
+          email: input.email,
+          passwordHash: "clerk-managed",
+          role: "teacher",
+          mustChangePassword: input.mustChangePassword,
+        });
+        userId = user.id;
+      }
+      const data = {
+        userId,
+        teacherId: input.teacherId,
+        name: `${input.firstName} ${input.lastName}`,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        sex: input.sex,
+        birthday: input.dateOfBirth,
+        email: input.email,
+        phone: input.phone,
+        address: input.address,
+        photo: input.photo || null,
+      };
+      const teacher = id
+        ? await client.orm.public.Teacher.where({ id }).update(data)
+        : await client.orm.public.Teacher.create(data);
+      if (!teacher) {
+        throw new RequestError("Teacher not found.", 404);
+      }
+
+    await client.orm.public.TeacherSubject
+      .where({ teacherId: teacher.id })
+      .deleteAll();
     for (const name of new Set(input.subjects)) {
-      await client.query(
-        `INSERT INTO subjects (id, name, "createdAt", "updatedAt")
-         VALUES ($1, $2, now(), now()) ON CONFLICT (name) DO NOTHING`,
-        [await newId(client), name],
-      );
-      await client.query(
-        `INSERT INTO teacher_subjects ("teacherId", "subjectId")
-         SELECT $1, id FROM subjects WHERE name = $2`, [teacherId, name],
-      );
+      const subject = await client.orm.public.Subject.upsert({
+        create: { name },
+        update: { name },
+      });
+      await client.orm.public.TeacherSubject.create({
+        teacherId: teacher.id,
+        subjectId: subject.id,
+      });
     }
-    await client.query('DELETE FROM teacher_classes WHERE "teacherId" = $1', [teacherId]);
+
+    await client.orm.public.TeacherClass
+      .where({ teacherId: teacher.id })
+      .deleteAll();
     for (const name of new Set(input.classes)) {
-      const result = await client.query<{ id: string }>("SELECT id FROM classes WHERE name = $1", [name]);
-      if (!result.rows[0]) {
+      const schoolClass = await client.orm.public.Class.where({ name }).first();
+      if (!schoolClass) {
         throw new RequestError(`Class "${name}" does not exist. Create it with a grade, capacity and supervisor first.`, 400);
       }
-      await client.query(
-        'INSERT INTO teacher_classes ("teacherId", "classId") VALUES ($1, $2)',
-        [teacherId, result.rows[0].id],
-      );
+      await client.orm.public.TeacherClass.create({
+        teacherId: teacher.id,
+        classId: schoolClass.id,
+      });
     }
-    const saved = await client.query<Teacher>(`${teachersQuery} WHERE t.id = $1`, [teacherId]);
-    if (!saved.rows[0]) throw new Error("Saved teacher could not be read.");
-    return saved.rows[0];
-  });
+
+      const row = await teacherQuery(client).where({ id: teacher.id }).first();
+      if (!row) throw new Error("Saved teacher could not be read.");
+      return toTeacher(row);
+    });
+  } catch (error) {
+    if (clerkUser) {
+      try { await deleteClerkUser(clerkUser.id); }
+      catch (cleanupError) { console.error("Failed to remove Clerk user after teacher error:", cleanupError); }
+    }
+    throw error;
+  }
+}
+
+export async function saveParent(input: ParentInput, id?: string) {
+  if (!id && !input.password) {
+    throw new RequestError("A login password is required for a new parent.", 400);
+  }
+  const clerkUser = !id ? await createClerkUser(input.email, input.password!) : null;
+  try {
+    return await db.transaction(async (client) => {
+      let userId: string;
+      if (id) {
+        const current = await client.orm.public.Parent.first({ id });
+        if (!current) throw new RequestError("Parent not found.", 404);
+        userId = current.userId;
+        if (input.password) {
+          const linkedUser = await client.orm.public.User.first({ id: userId });
+          if (!linkedUser?.clerkId) throw new RequestError("This parent has no linked login account.", 400);
+          const clerk = await clerkClient();
+          await clerk.users.updateUser(linkedUser.clerkId, { password: input.password });
+          await client.orm.public.User.where({ id: userId }).update({
+            mustChangePassword: input.mustChangePassword,
+          });
+        }
+      } else {
+        const user = await client.orm.public.User.create({
+          clerkId: clerkUser!.id,
+          username: null,
+          email: input.email,
+          passwordHash: "clerk-managed",
+          role: "parent",
+          mustChangePassword: input.mustChangePassword,
+        });
+        userId = user.id;
+      }
+      const parentData = {
+        userId,
+        name: `${input.firstName} ${input.lastName}`,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        email: input.email,
+        phone: input.phone,
+        address: input.address,
+      };
+      const parent = id
+        ? await client.orm.public.Parent.where({ id }).update(parentData)
+        : await client.orm.public.Parent.create(parentData);
+      if (!parent) throw new RequestError("Parent not found.", 404);
+      await client.orm.public.StudentParent.where({ parentId: parent.id }).deleteAll();
+      for (const studentId of new Set(input.studentIds)) {
+        const student = await client.orm.public.Student.first({ id: studentId });
+        if (!student) throw new RequestError("Selected student not found.", 400);
+        await client.orm.public.StudentParent.create({ parentId: parent.id, studentId });
+      }
+      return parent;
+    });
+  } catch (error) {
+    if (clerkUser) {
+      try { await deleteClerkUser(clerkUser.id); }
+      catch (cleanupError) { console.error("Failed to remove Clerk user after parent error:", cleanupError); }
+    }
+    throw error;
+  }
 }
 
 export async function deleteProfile(table: "students" | "teachers", id: string) {
-  const result = await getPool().query(`DELETE FROM ${table} WHERE id = $1`, [id]);
-  if (!result.rowCount) throw new RequestError("Record not found.", 404);
+  if (table === "students") {
+    const deleted = await db.orm.public.Student.where({ id }).delete();
+    if (!deleted) throw new RequestError("Record not found.", 404);
+    return;
+  }
+
+  const deleted = await db.orm.public.Teacher.where({ id }).delete();
+  if (!deleted) throw new RequestError("Record not found.", 404);
 }

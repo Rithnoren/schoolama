@@ -2,8 +2,10 @@ import Announcement from "@/components/Announcement";
 import EventCalendar from "@/components/EventCalendar";
 import BigCalendar from "@/components/BigCalendar";
 import { studentsData } from "@/lib/data";
+import { requirePageRole } from "@/lib/server/authorization";
 
-const StudentPage = () => {
+const StudentPage = async () => {
+  await requirePageRole("student", "admin");
   return (
     <div className="flex flex-col gap-4 p-4 xl:flex-row">
       <section className="min-w-0 w-full xl:w-2/3">

@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { personalDetailsSchema } from "@/lib/schemas/personalDetails";
+import { accountCredentialsSchema } from "@/lib/schemas/accountCredentials";
 
 const studentFormBaseSchema = personalDetailsSchema
   .extend({
     studentId: z.string().trim().min(1, "Student ID is required."),
-    name: z.string().trim().min(2, "Name must be at least 2 characters."),
+    firstName: z.string().trim().min(1, "First name is required.").max(100),
+    lastName: z.string().trim().min(1, "Surname is required.").max(100),
+    name: z.string().optional(),
     email: z.string().trim().email("Enter a valid email address."),
     grade: z
       .string()
@@ -25,7 +28,10 @@ const studentFormBaseSchema = personalDetailsSchema
     address: z.string().trim().min(5, "Address must be at least 5 characters."),
   });
 
-export const studentFormSchema = studentFormBaseSchema.superRefine(
+export const studentFormSchema = studentFormBaseSchema
+  .merge(accountCredentialsSchema)
+  .extend({ mustChangePassword: z.boolean().default(false) })
+  .superRefine(
   (values, context) => {
     if (values.sex === "") {
       context.addIssue({
@@ -44,7 +50,22 @@ export const studentFormSchema = studentFormBaseSchema.superRefine(
   },
 );
 
-export const studentEditFormSchema = studentFormSchema;
+export const studentEditFormSchema = studentFormBaseSchema.merge(
+  accountCredentialsSchema.partial().extend({
+    mustChangePassword: z.boolean().default(false),
+    password: z.preprocess(
+      (value) => value === "" ? undefined : value,
+      accountCredentialsSchema.shape.password.optional(),
+    ),
+  }),
+).superRefine((values, context) => {
+  if (values.sex === "") {
+    context.addIssue({ code: "custom", path: ["sex"], message: "Select a sex." });
+  }
+  if (values.dateOfBirth === "") {
+    context.addIssue({ code: "custom", path: ["dateOfBirth"], message: "Date of birth is required." });
+  }
+});
 
 export type StudentFormValues = z.output<typeof studentEditFormSchema>;
 export type StudentFormInput = z.input<typeof studentEditFormSchema>;

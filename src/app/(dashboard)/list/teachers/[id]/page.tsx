@@ -9,6 +9,8 @@ type SingleTeacherPageProps = {
   params: Promise<{ id: string }>;
 };
 
+
+
 const shortcuts = [
   {
     label: "Teacher's Classes",

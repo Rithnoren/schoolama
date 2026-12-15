@@ -44,7 +44,8 @@ export default function StudentForm({
     ),
     defaultValues: {
       studentId: defaultValues?.studentId ?? "",
-      name: defaultValues?.name ?? "",
+      firstName: defaultValues?.firstName ?? defaultValues?.name?.split(/\s+/).slice(0, 1).join(" ") ?? "",
+      lastName: defaultValues?.lastName ?? defaultValues?.name?.split(/\s+/).slice(1).join(" ") ?? "",
       sex: defaultValues?.sex ?? "",
       dateOfBirth: defaultValues?.dateOfBirth ?? "",
       email: defaultValues?.email ?? "",
@@ -55,6 +56,8 @@ export default function StudentForm({
       phone: defaultValues?.phone ?? "",
       address: defaultValues?.address ?? "",
       photo: defaultValues?.photo ?? "",
+      password: "",
+      mustChangePassword: true,
     },
   });
   const [isReadingPhoto, setIsReadingPhoto] = useState(false);
@@ -66,9 +69,35 @@ export default function StudentForm({
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="grid gap-4 sm:grid-cols-2"
+      className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]"
       noValidate
     >
+      <aside className="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <h3 className="mb-4 text-sm font-semibold text-slate-800">Account login</h3>
+        <div className="grid gap-4">
+          <InputField
+            label={mode === "create" ? "Email / login username" : "Email"}
+            registration={register("email")}
+            error={errors.email?.message}
+            type="email"
+            autoComplete="email"
+          />
+          <InputField
+            label={mode === "create" ? "Initial password" : "New password (optional)"}
+            registration={register("password")}
+            error={errors.password?.message}
+            type="password"
+            autoComplete="new-password"
+          />
+          <label className="flex items-start gap-2 text-sm font-medium text-slate-700">
+            <input type="checkbox" {...register("mustChangePassword")} className="mt-0.5 h-4 w-4" />
+            <span>Require password change on next login</span>
+          </label>
+        </div>
+      </aside>
+      <div className="grid min-w-0 gap-4">
+      <section className="grid gap-4 rounded-lg border border-slate-200 p-4 sm:grid-cols-2">
+      <h3 className="sm:col-span-2 text-sm font-semibold text-slate-800">Personal information</h3>
       <div className="sm:col-span-2">
         <ProfileImageField
           initialValue={defaultValues?.photo}
@@ -85,10 +114,16 @@ export default function StudentForm({
         autoComplete="off"
       />
       <InputField
-        label="Full name"
-        registration={register("name")}
-        error={errors.name?.message}
-        autoComplete="name"
+        label="First name"
+        registration={register("firstName")}
+        error={errors.firstName?.message}
+        autoComplete="given-name"
+      />
+      <InputField
+        label="Surname"
+        registration={register("lastName")}
+        error={errors.lastName?.message}
+        autoComplete="family-name"
       />
       <SelectField
         label="Sex"
@@ -102,13 +137,6 @@ export default function StudentForm({
         registration={register("dateOfBirth")}
         error={errors.dateOfBirth?.message}
         type="date"
-      />
-      <InputField
-        label="Email"
-        registration={register("email")}
-        error={errors.email?.message}
-        type="email"
-        autoComplete="email"
       />
       <InputField
         label="Phone"
@@ -143,7 +171,10 @@ export default function StudentForm({
         placeholder="Select a teacher for a new class"
         error={errors.supervisorId?.message}
       />
-      <div className="sm:col-span-2">
+      </section>
+      <section className="grid gap-4 rounded-lg border border-slate-200 p-4">
+      <h3 className="text-sm font-semibold text-slate-800">Address</h3>
+      <div>
         <InputField
           label="Address"
           registration={register("address")}
@@ -152,6 +183,7 @@ export default function StudentForm({
           multiline
         />
       </div>
+      </section>
       <div className="sm:col-span-2">
         <button
           type="submit"
@@ -168,6 +200,7 @@ export default function StudentForm({
                 ? "Save changes"
                 : "Add student"}
         </button>
+      </div>
       </div>
     </form>
   );

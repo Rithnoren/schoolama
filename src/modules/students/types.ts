@@ -5,6 +5,8 @@ export type Student = {
   studentId: string;
   username?: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
   sex?: Sex;
   dateOfBirth?: string;
   photo?: string;

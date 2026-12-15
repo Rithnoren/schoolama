@@ -1,16 +1,12 @@
 import { z } from "zod";
 
 export const accountCredentialsSchema = z.object({
-  username: z
+  email: z
     .string()
     .trim()
     .toLowerCase()
-    .min(3, "Username must be at least 3 characters.")
-    .max(30, "Username must be 30 characters or fewer.")
-    .regex(
-      /^[a-z0-9._-]+$/,
-      "Use only letters, numbers, periods, underscores, and hyphens.",
-    ),
+    .email("Enter a valid login email address.")
+    .max(254, "Email must be 254 characters or fewer."),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters.")

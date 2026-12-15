@@ -5,6 +5,8 @@ export type Teacher = {
   teacherId: string;
   username?: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
   sex?: Sex;
   dateOfBirth?: string;
   email?: string;

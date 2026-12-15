@@ -1,3 +1,4 @@
+import { requirePageRole } from "@/lib/server/authorization";
 import UserCard from "@/components/UserCard";
 import CountChart from "@/components/CountChart";
 import AttendanceChart from "@/components/AttendanceChart";
@@ -5,7 +6,8 @@ import FinanceChart from "@/components/FinanceChart";
 import EventCalendar from "@/components/EventCalendar";
 import Announcement from "@/components/Announcement";
 
-const AdminPage = () => {
+const AdminPage = async () => {
+  await requirePageRole("admin");
   return (
     <div className="flex flex-col gap-4 p-4 xl:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-4">

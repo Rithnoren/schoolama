@@ -1,11 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import Icon, { type IconName as AssetIconName } from "@/components/Icon";
+import { useAppRole } from "@/components/AppRoleProvider";
 
 type MenuIconName =
   | "home"
   | "teachers"
   | "students"
   | "parents"
+  | "users"
   | "subjects"
   | "classes"
   | "lessons"
@@ -25,6 +29,7 @@ const iconAssets: Record<MenuIconName, AssetIconName> = {
   teachers: "teachers",
   students: "students",
   parents: "parents",
+  users: "profile",
   subjects: "subjects",
   classes: "classes",
   lessons: "lessons",
@@ -52,6 +57,7 @@ const menuItems: MenuItem[] = [
   { label: "Teachers", href: "/list/teachers", icon: "teachers" },
   { label: "Students", href: "/list/students", icon: "students" },
   { label: "Parents", href: "/list/parents", icon: "parents" },
+  { label: "Users", href: "/list/users", icon: "users" },
   { label: "Subjects", href: "/list/subjects", icon: "subjects" },
   { label: "Classes", href: "/list/classes", icon: "classes" },
   { label: "Lessons", href: "/list/lessons", icon: "lessons" },
@@ -108,11 +114,23 @@ function MenuLink({ item }: { item: MenuItem }) {
 }
 
 export default function Menu() {
+  const role = useAppRole();
+  const visibleMenuItems = menuItems.filter((item) => {
+    if (role === "admin") return true;
+    if (role === "teacher") {
+      return ["Home", "Students", "Subjects", "Classes", "Lessons", "Exams", "Assignments", "Results", "Events", "Announcements"].includes(item.label);
+    }
+    if (role === "parent") {
+      return ["Home", "Students", "Teachers", "Results", "Announcements"].includes(item.label);
+    }
+    return ["Home", "Lessons", "Exams", "Assignments", "Results", "Events", "Announcements"].includes(item.label);
+  }).map((item) => item.label === "Home" ? { ...item, href: `/${role}` } : item);
+
   return (
     <nav aria-label="Main navigation">
       <p className="mb-3 px-1 text-[11px] font-medium text-gray-400">MENU</p>
       <ul className="space-y-0.5">
-        {menuItems.map((item) => (
+        {visibleMenuItems.map((item) => (
           <MenuLink key={item.label} item={item} />
         ))}
       </ul>

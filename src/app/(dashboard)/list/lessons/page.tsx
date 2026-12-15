@@ -6,7 +6,8 @@ import { useMemo, useState } from "react";
 import Table from "@/components/Table";
 import TableSearch from "@/components/tablesearch";
 import Pagination, { usePagination } from "@/components/Pagination";
-import { currentUser, lessonsData } from "@/lib/data";
+import { lessonsData } from "@/lib/data";
+import { useAppRole } from "@/components/AppRoleProvider";
 
 type Lesson = {
   id: number;
@@ -28,6 +29,7 @@ const columns = [
 ];
 
 const LessonListPage = () => {
+  const currentRole = useAppRole();
   const [search, setSearch] = useState("");
   const [sortAscending, setSortAscending] = useState(true);
   const { currentPage, setCurrentPage, pageSize, changePageSize } = usePagination();
@@ -96,7 +98,7 @@ const LessonListPage = () => {
           >
             <Icon name="edit" className="h-4 w-4" />
           </span>
-          {currentUser.role === "admin" && (
+          {currentRole === "admin" && (
             <button
               type="button"
               aria-label={`Delete ${lesson.subject} lesson`}
